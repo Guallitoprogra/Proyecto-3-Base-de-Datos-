@@ -3,6 +3,7 @@ from functools import wraps
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import text
 
 
 db = SQLAlchemy()
@@ -77,24 +78,6 @@ class Compra(db.Model):
     empleado = db.relationship("Empleado")
 
 
-class DetalleCompra(db.Model):
-    __tablename__ = "detalle_compras"
-    id = db.Column(db.Integer, primary_key=True)
-    compra_id = db.Column(db.Integer, db.ForeignKey("compras.id"), nullable=False)
-    producto_id = db.Column(db.Integer, db.ForeignKey("productos.id"), nullable=False)
-    cantidad = db.Column(db.Integer, nullable=False)
-    precio_unitario = db.Column(db.Numeric(10, 2), nullable=False)
-    subtotal = db.Column(db.Numeric(10, 2), nullable=False)
-
-
-class MovimientoStock(db.Model):
-    __tablename__ = "movimientos_stock"
-    id = db.Column(db.Integer, primary_key=True)
-    producto_id = db.Column(db.Integer, db.ForeignKey("productos.id"), nullable=False)
-    cantidad = db.Column(db.Integer, nullable=False)
-    motivo = db.Column(db.String(160), nullable=False)
-
-
 ROLE_NAMES = {
     "admin": "Administrador",
     "inventario": "Inventario",
@@ -128,14 +111,45 @@ def login_required(view):
     return wrapped
 
 
+def roles_required(*roles):
+    def decorator(view):
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            if "usuario" not in session:
+                return redirect(url_for("login"))
+            if session.get("rol") not in roles:
+                flash("No tienes permiso para entrar a esa pantalla.", "warning")
+                return redirect(url_for("dashboard"))
+            return view(*args, **kwargs)
+
+        return wrapped
+
+    return decorator
+
+
+def call_out_procedure(sql, output_names, params=None):
+    db.session.execute(text(sql), params or {})
+    row = db.session.execute(text("SELECT " + ", ".join(output_names))).mappings().first()
+    db.session.commit()
+    return row
+
+
+def fetch_procedure_rows(sql):
+    rows = db.session.execute(text(sql)).mappings().all()
+    db.session.commit()
+    return rows
+
+
 def register_routes(app):
     @app.context_processor
     def inject_user():
         return {"current_user": session, "role_names": ROLE_NAMES}
 
-    @app.route("/")
+    @app.route("/", methods=["GET"])
     def index():
-        return redirect(url_for("dashboard" if "usuario" in session else "login"))
+        if "usuario" in session:
+            return redirect(url_for("dashboard"))
+        return redirect(url_for("login"))
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
@@ -177,7 +191,7 @@ def register_routes(app):
         )
 
     @app.route("/productos")
-    @login_required
+    @roles_required("admin", "inventario", "ventas", "reportes", "auditor")
     def productos():
         items = Producto.query.filter_by(activo=True).order_by(Producto.nombre).all()
         categorias = Categoria.query.filter_by(activa=True).order_by(Categoria.nombre).all()
@@ -187,49 +201,59 @@ def register_routes(app):
         )
 
     @app.route("/productos/crear", methods=["POST"])
-    @login_required
+    @roles_required("admin", "inventario")
     def crear_producto():
-        producto = Producto(
-            nombre=request.form["nombre"].strip(),
-            categoria_id=request.form["categoria_id"],
-            proveedor_id=request.form["proveedor_id"],
-            precio=request.form["precio"],
-            stock=request.form["stock"],
-            stock_minimo=request.form["stock_minimo"],
+        db.session.execute(text("SET @nuevo_id = NULL, @mensaje = NULL"))
+        params = {
+            "nombre": request.form["nombre"].strip(),
+            "categoria_id": request.form["categoria_id"],
+            "proveedor_id": request.form["proveedor_id"],
+            "precio": request.form["precio"],
+            "stock": request.form["stock"],
+            "stock_minimo": request.form["stock_minimo"],
+        }
+        result = call_out_procedure(
+            """
+            CALL sp_crear_producto(
+              :nombre, :categoria_id, :proveedor_id, :precio, :stock, :stock_minimo,
+              @nuevo_id, @mensaje
+            )
+            """,
+            ["@nuevo_id AS nuevo_id", "@mensaje AS mensaje"],
+            params,
         )
-        db.session.add(producto)
-        db.session.commit()
-        flash("Producto creado con ORM.", "success")
+        category = "success" if result and result["nuevo_id"] else "warning"
+        flash(result["mensaje"] if result else "Producto procesado.", category)
         return redirect(url_for("productos"))
 
     @app.route("/productos/<int:producto_id>/precio", methods=["POST"])
-    @login_required
+    @roles_required("admin", "inventario")
     def actualizar_precio(producto_id):
-        producto = Producto.query.get_or_404(producto_id)
-        producto.precio = request.form["precio"]
+        db.session.execute(
+            text("CALL sp_actualizar_precio(:producto_id, :precio)"),
+            {"producto_id": producto_id, "precio": request.form["precio"]},
+        )
         db.session.commit()
-        flash("Precio actualizado con ORM.", "success")
+        flash("Precio actualizado desde stored procedure.", "success")
         return redirect(url_for("productos"))
 
     @app.route("/productos/<int:producto_id>/stock", methods=["POST"])
-    @login_required
+    @roles_required("admin", "inventario")
     def ajustar_stock(producto_id):
-        producto = Producto.query.get_or_404(producto_id)
-        cantidad = int(request.form["cantidad"])
-        producto.stock += cantidad
-        db.session.add(
-            MovimientoStock(
-                producto_id=producto.id,
-                cantidad=cantidad,
-                motivo=request.form["motivo"].strip() or "Ajuste manual",
-            )
+        db.session.execute(
+            text("CALL sp_ajustar_stock(:producto_id, :cantidad, :motivo)"),
+            {
+                "producto_id": producto_id,
+                "cantidad": request.form["cantidad"],
+                "motivo": request.form["motivo"].strip() or "Ajuste manual",
+            },
         )
         db.session.commit()
-        flash("Stock ajustado con ORM.", "success")
+        flash("Stock ajustado desde stored procedure.", "success")
         return redirect(url_for("productos"))
 
     @app.route("/clientes", methods=["GET", "POST"])
-    @login_required
+    @roles_required("admin", "ventas")
     def clientes():
         if request.method == "POST":
             cliente = Cliente(
@@ -244,7 +268,7 @@ def register_routes(app):
         return render_template("clientes.html", clientes=Cliente.query.order_by(Cliente.nombre).all())
 
     @app.route("/clientes/<int:cliente_id>", methods=["POST"])
-    @login_required
+    @roles_required("admin", "ventas")
     def actualizar_cliente(cliente_id):
         cliente = Cliente.query.get_or_404(cliente_id)
         cliente.nombre = request.form["nombre"].strip()
@@ -254,7 +278,7 @@ def register_routes(app):
         return redirect(url_for("clientes"))
 
     @app.route("/proveedores", methods=["GET", "POST"])
-    @login_required
+    @roles_required("admin", "inventario")
     def proveedores():
         if request.method == "POST":
             proveedor = Proveedor(
@@ -271,35 +295,26 @@ def register_routes(app):
         )
 
     @app.route("/ventas", methods=["GET", "POST"])
-    @login_required
+    @roles_required("admin", "ventas")
     def ventas():
         if request.method == "POST":
-            producto = Producto.query.get_or_404(request.form["producto_id"])
-            cantidad = int(request.form["cantidad"])
-            if producto.stock < cantidad:
-                flash("Stock insuficiente.", "warning")
-                return redirect(url_for("ventas"))
-            total = producto.precio * cantidad
-            compra = Compra(
-                cliente_id=request.form["cliente_id"],
-                empleado_id=request.form["empleado_id"],
-                total=total,
-                estado="pagada",
-            )
-            db.session.add(compra)
-            db.session.flush()
-            db.session.add(
-                DetalleCompra(
-                    compra_id=compra.id,
-                    producto_id=producto.id,
-                    cantidad=cantidad,
-                    precio_unitario=producto.precio,
-                    subtotal=total,
+            db.session.execute(text("SET @compra_id = NULL, @mensaje = NULL"))
+            result = call_out_procedure(
+                """
+                CALL sp_registrar_venta(
+                  :cliente_id, :empleado_id, :producto_id, :cantidad, @compra_id, @mensaje
                 )
+                """,
+                ["@compra_id AS compra_id", "@mensaje AS mensaje"],
+                {
+                    "cliente_id": request.form["cliente_id"],
+                    "empleado_id": request.form["empleado_id"],
+                    "producto_id": request.form["producto_id"],
+                    "cantidad": request.form["cantidad"],
+                },
             )
-            producto.stock -= cantidad
-            db.session.commit()
-            flash("Venta registrada con ORM.", "success")
+            category = "success" if result and result["compra_id"] else "warning"
+            flash(result["mensaje"] if result else "Venta procesada.", category)
             return redirect(url_for("ventas"))
         ventas_recientes = Compra.query.order_by(Compra.id.desc()).limit(10).all()
         return render_template(
@@ -311,12 +326,10 @@ def register_routes(app):
         )
 
     @app.route("/reportes")
-    @login_required
+    @roles_required("admin", "reportes", "auditor")
     def reportes():
-        ventas_categoria = []
-        bajo_stock = Producto.query.filter(
-            Producto.activo.is_(True), Producto.stock <= Producto.stock_minimo
-        ).all()
+        ventas_categoria = fetch_procedure_rows("CALL sp_reporte_ventas_categoria()")
+        bajo_stock = fetch_procedure_rows("CALL sp_productos_bajo_stock()")
         return render_template(
             "reportes.html", ventas_categoria=ventas_categoria, bajo_stock=bajo_stock
         )
