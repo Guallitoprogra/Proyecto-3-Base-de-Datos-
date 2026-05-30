@@ -9,7 +9,7 @@
   </select>
   <select name="producto_id" required>
     {% for producto in productos %}
-      <option value="{{ producto.id }}">{{ producto.nombre }} · Q {{ "%.2f"|format(producto.precio) }} · stock {{ producto.stock }}</option>
+      <option value="{{ producto.id }}">{{ producto.nombre }} - Q {{ "%.2f"|format(producto.precio) }} - stock {{ producto.stock }}</option>
     {% endfor %}
   </select>
   <input name="cantidad" type="number" min="1" placeholder="Cantidad" required>

@@ -25,7 +25,7 @@
         {% endif %}
       </nav>
       <div class="session">
-        <span>{{ current_user.usuario }} · {{ role_names[current_user.rol] }}</span>
+        <span>{{ current_user.usuario }} - {{ role_names[current_user.rol] }}</span>
         <a href="{{ url_for('logout') }}">Salir</a>
       </div>
     {% endif %}
