@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-title">
+  <div>
+    <p class="eyebrow">Sesion activa</p>
+    <h1>Panel de trabajo</h1>
+  </div>
+  <p class="muted">Las opciones visibles dependen del rol autenticado.</p>
+</section>
+
+<section class="metrics">
+  <article><span>Productos</span><strong>{{ productos }}</strong></article>
+  <article><span>Clientes</span><strong>{{ clientes }}</strong></article>
+  <article><span>Ventas</span><strong>{{ ventas }}</strong></article>
+  <article><span>Bajo stock</span><strong>{{ bajo_stock }}</strong></article>
+</section>
+
+<section class="panel">
+  <h2>Accesos disponibles</h2>
+  <div class="quick-links">
+    <a href="{{ url_for('productos') }}">Revisar productos</a>
+    {% if current_user.rol in ['admin', 'ventas'] %}
+      <a href="{{ url_for('ventas') }}">Registrar venta</a>
+      <a href="{{ url_for('clientes') }}">Administrar clientes</a>
+    {% endif %}
+    {% if current_user.rol in ['admin', 'inventario'] %}
+      <a href="{{ url_for('proveedores') }}">Administrar proveedores</a>
+    {% endif %}
+    {% if current_user.rol in ['admin', 'reportes', 'auditor'] %}
+      <a href="{{ url_for('reportes') }}">Ver reportes</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="login-panel">
+  <div>
+    <p class="eyebrow">Proyecto 3 · Bases de Datos</p>
+    <h1>Control de inventario y ventas</h1>
+    <p class="muted">Usa cualquiera de los usuarios de prueba: admin, inventario, ventas, reportes o auditor. La contrasena es <strong>secret</strong>.</p>
+  </div>
+  <form method="post" class="form-card">
+    <label>Usuario
+      <input name="usuario" required autofocus>
+    </label>
+    <label>Contrasena
+      <input name="password" type="password" required>
+    </label>
+    <button type="submit">Entrar</button>
+  </form>
+</section>
+{% endblock %}

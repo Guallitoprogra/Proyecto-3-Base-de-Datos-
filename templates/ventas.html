@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-title"><div><p class="eyebrow">Caja</p><h1>Registrar venta</h1></div></section>
+
+<form method="post" class="grid-form panel">
+  <h2>Nueva venta</h2>
+  <select name="cliente_id" required>
+    {% for cliente in clientes %}<option value="{{ cliente.id }}">{{ cliente.nombre }} - {{ cliente.nit }}</option>{% endfor %}
+  </select>
+  <select name="producto_id" required>
+    {% for producto in productos %}
+      <option value="{{ producto.id }}">{{ producto.nombre }} · Q {{ "%.2f"|format(producto.precio) }} · stock {{ producto.stock }}</option>
+    {% endfor %}
+  </select>
+  <input name="cantidad" type="number" min="1" placeholder="Cantidad" required>
+  <input name="empleado_id" type="hidden" value="{{ empleado_id }}">
+  <button>Registrar</button>
+</form>
+
+<section class="panel">
+  <h2>Ultimas ventas</h2>
+  <table>
+    <thead><tr><th>No.</th><th>Cliente</th><th>Empleado</th><th>Fecha</th><th>Total</th></tr></thead>
+    <tbody>
+      {% for venta in ventas %}
+      <tr>
+        <td>{{ venta.id }}</td>
+        <td>{{ venta.cliente.nombre }}</td>
+        <td>{{ venta.empleado.nombre }}</td>
+        <td>{{ venta.fecha }}</td>
+        <td>Q {{ "%.2f"|format(venta.total) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

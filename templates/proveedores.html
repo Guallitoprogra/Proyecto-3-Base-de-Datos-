@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-title"><div><p class="eyebrow">Inventario</p><h1>Proveedores</h1></div></section>
+
+<form method="post" class="grid-form panel">
+  <h2>Nuevo proveedor</h2>
+  <input name="nombre" placeholder="Nombre" required>
+  <input name="telefono" placeholder="Telefono">
+  <input name="correo" type="email" placeholder="Correo">
+  <button>Agregar</button>
+</form>
+
+<section class="panel">
+  <table>
+    <thead><tr><th>Nombre</th><th>Telefono</th><th>Correo</th></tr></thead>
+    <tbody>
+      {% for proveedor in proveedores %}
+      <tr><td>{{ proveedor.nombre }}</td><td>{{ proveedor.telefono }}</td><td>{{ proveedor.correo }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

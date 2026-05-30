@@ -1,0 +1,36 @@
+services:
+  db:
+    image: mysql:8.0
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-tienda_proyecto3}
+      MYSQL_USER: ${MYSQL_USER:-proy3}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-secret}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_secret}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "proy3", "-psecret"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    environment:
+      DB_HOST: db
+      DB_NAME: ${MYSQL_DATABASE:-tienda_proyecto3}
+      DB_USER: ${MYSQL_USER:-proy3}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-secret}
+      FLASK_SECRET_KEY: ${FLASK_SECRET_KEY:-dev-secret}
+    ports:
+      - "5000:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  mysql_data:

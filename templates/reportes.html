@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-title"><div><p class="eyebrow">Reportes</p><h1>Resumen de tienda</h1></div></section>
+
+<section class="two-columns">
+  <article class="panel">
+    <h2>Ventas por categoria</h2>
+    <table>
+      <thead><tr><th>Categoria</th><th>Unidades</th><th>Total</th></tr></thead>
+      <tbody>
+        {% for fila in ventas_categoria %}
+        <tr><td>{{ fila.categoria }}</td><td>{{ fila.unidades }}</td><td>Q {{ "%.2f"|format(fila.total_vendido) }}</td></tr>
+        {% else %}
+        <tr><td colspan="3">Aun no hay ventas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </article>
+
+  <article class="panel">
+    <h2>Productos bajo stock</h2>
+    <table>
+      <thead><tr><th>Producto</th><th>Stock</th><th>Minimo</th><th>Proveedor</th></tr></thead>
+      <tbody>
+        {% for fila in bajo_stock %}
+        <tr><td>{{ fila.nombre }}</td><td>{{ fila.stock }}</td><td>{{ fila.stock_minimo }}</td><td>{{ fila.proveedor }}</td></tr>
+        {% else %}
+        <tr><td colspan="4">Todo esta arriba del minimo.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </article>
+</section>
+{% endblock %}

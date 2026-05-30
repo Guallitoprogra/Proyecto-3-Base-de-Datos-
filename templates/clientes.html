@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-title"><div><p class="eyebrow">Ventas</p><h1>Clientes</h1></div></section>
+
+<form method="post" class="grid-form panel">
+  <h2>Nuevo cliente</h2>
+  <input name="nombre" placeholder="Nombre" required>
+  <input name="nit" placeholder="NIT" required>
+  <input name="telefono" placeholder="Telefono">
+  <button>Agregar</button>
+</form>
+
+<section class="panel">
+  <table>
+    <thead><tr><th>Nombre</th><th>NIT</th><th>Telefono</th><th>Editar</th></tr></thead>
+    <tbody>
+      {% for cliente in clientes %}
+      <tr>
+        <form method="post" action="{{ url_for('actualizar_cliente', cliente_id=cliente.id) }}">
+          <td><input name="nombre" value="{{ cliente.nombre }}" required></td>
+          <td>{{ cliente.nit }}</td>
+          <td><input name="telefono" value="{{ cliente.telefono or '' }}"></td>
+          <td><button>Guardar</button></td>
+        </form>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}
